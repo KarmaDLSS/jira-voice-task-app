@@ -22,7 +22,7 @@ export default function LoginScreen() {
   const [token, setToken] = useState("");
   const { session, signIn } = useAuth();
   if (session) {
-    return <Redirect href="/(app)/record" />;
+    return <Redirect href="/(app)/home" />;
   }
   // The connection and validation logic
   const handleConnect = async () => {

@@ -12,10 +12,10 @@ export default function AppLayout() {
         }} 
       />
       <Tabs.Screen 
-        name="record" 
+        name="tasks" 
         options={{ 
           title: "tasks",
-          tabBarIcon: ({ color }) => <MaterialCommunityIcons name="file-cog" size={24} color={color} />
+          tabBarIcon: ({ color }) => <MaterialCommunityIcons name="file-document-outline" size={24} color={color} />
         }} 
       />
       <Tabs.Screen 
