@@ -34,6 +34,7 @@ export default function TasksScreen() {
 
   const [projects, setProjects] = useState<any[]>([]);
   const [issueTypes, setIssueTypes] = useState<any[]>([]);
+  const [priorities, setPriorities] = useState<any[]>([]);
   const [jiraTasks, setJiraTasks] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -63,14 +64,22 @@ export default function TasksScreen() {
         setIssueTypes(types.filter((t: any) => !t.subtask).filter((t: any, idx: number, self: any[]) => idx === self.findIndex((type) => type.name === t.name)));
       }
 
-      const jql = encodeURIComponent('assignee=currentUser() ORDER BY created DESC');
-      const searchRes = await fetch(`https://${session.domain}/rest/api/3/search?jql=${jql}`, { headers });
+      const priorityRes = await fetch(`https://${session.domain}/rest/api/3/priority`, { headers });
+      if (priorityRes.ok) setPriorities(await priorityRes.json());
+
+      const jql = encodeURIComponent('project IS NOT EMPTY ORDER BY created DESC');
+      const searchRes = await fetch(`https://${session.domain}/rest/api/3/search/jql?jql=${jql}&fields=summary,project,created,priority`, { headers });
       if (searchRes.ok) {
         const searchData = await searchRes.json();
         setJiraTasks(searchData.issues || []);
+      } else {
+        const errData = await searchRes.json().catch(() => ({}));
+        console.error("Search API failed:", searchRes.status, errData);
+        Alert.alert("Search API Failed", JSON.stringify(errData));
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to fetch data:", err);
+      Alert.alert("Fetch Error", err.message);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -186,8 +195,11 @@ export default function TasksScreen() {
 
     // Filter by Search
     if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      all = all.filter(t => t.title.toLowerCase().includes(q) || t.key.toLowerCase().includes(q));
+      const q = searchQuery.toLowerCase().replace(/\s+/g, '');
+      all = all.filter(t => 
+        t.title.toLowerCase().replace(/\s+/g, '').includes(q) || 
+        t.key.toLowerCase().replace(/\s+/g, '').includes(q)
+      );
     }
 
     // Filter by Tab
@@ -294,6 +306,7 @@ export default function TasksScreen() {
         onTaskCreated={handleRefresh}
         projects={projects}
         issueTypes={issueTypes}
+        priorities={priorities}
         isLoadingData={isLoading}
       />
     </SafeAreaView>

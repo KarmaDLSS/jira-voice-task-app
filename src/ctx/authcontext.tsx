@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       router.replace("/");
     } else if (session && !inAuthGroup) {
       // Has session, but sitting on the login screen? Push them inside.
-      router.replace("/(app)/record");
+      router.replace("/(app)/home");
     }
   }, [session, segments, isLoading]);
 

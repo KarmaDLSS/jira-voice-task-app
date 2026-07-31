@@ -18,6 +18,7 @@ import { FontAwesome5 } from "@expo/vector-icons";
 import { useAuth } from "../ctx/authcontext";
 import { JiraProject } from "@/interfaces/MyProjects";
 import { useTaskStore } from "../store/taskStore";
+import DateTimePicker from '@react-native-community/datetimepicker';
 // @ts-ignore
 import { encode } from "base-64";
 
@@ -82,10 +83,11 @@ interface CreateTaskModalProps {
   onTaskCreated: () => void;
   projects: JiraProject[];
   issueTypes: any[];
+  priorities: any[];
   isLoadingData: boolean;
 }
 
-export default function CreateTaskModal({ visible, onClose, onTaskCreated, projects, issueTypes, isLoadingData }: CreateTaskModalProps) {
+export default function CreateTaskModal({ visible, onClose, onTaskCreated, projects, issueTypes, priorities, isLoadingData }: CreateTaskModalProps) {
   const { session } = useAuth();
   const authHeader = session ? `Basic ${encode(`${session.email}:${session.apiToken}`)}` : undefined;
   const addTask = useTaskStore((state) => state.addTask);
@@ -93,9 +95,11 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
 
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [selectedIssueType, setSelectedIssueType] = useState<any>(null);
+  const [selectedPriority, setSelectedPriority] = useState<any>(null);
+  const [dueDate, setDueDate] = useState<Date | null>(null);
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState("Medium");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -163,11 +167,13 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
 
       const projectNames = projects.map((p) => p.name).join(", ");
       const issueTypeNames = issueTypes.map((t) => t.name).join(", ");
+      const priorityNames = priorities.map((p) => p.name).join(", ");
       const prompt = `You are a Jira assistant. Extract info to create a Jira issue.
       Available Projects: [${projectNames}]
       Available Issue Types: [${issueTypeNames}]
+      Available Priorities: [${priorityNames}]
       Transcript: "${transcript}"
-      Return valid JSON object: { projectName, issueTypeName, title, description }`;
+      Return valid JSON object: { projectName, issueTypeName, priorityName, title, description, dueDate (YYYY-MM-DD) }`;
 
       const chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -193,6 +199,14 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
       }
       if (resultJson.title) setSummary(resultJson.title);
       if (resultJson.description) setDescription(resultJson.description);
+      if (resultJson.priorityName) {
+        const matched = priorities.find((p) => p.name.toLowerCase() === resultJson.priorityName.toLowerCase());
+        if (matched) setSelectedPriority(matched);
+      }
+      if (resultJson.dueDate) {
+        const date = new Date(resultJson.dueDate);
+        if (!isNaN(date.getTime())) setDueDate(date);
+      }
     } catch (error: any) {
       Alert.alert("Voice Processing Failed", error.message);
     } finally {
@@ -201,7 +215,7 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
   }
 
   const handleSubmit = async () => {
-    if (!selectedProject || !selectedIssueType || !summary || !description) {
+    if (!selectedProject || !selectedIssueType || !selectedPriority || !summary || !description) {
       Alert.alert("Missing Fields", "Please fill out all required fields.");
       return;
     }
@@ -219,7 +233,7 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
       projectName: selectedProject.name,
       issueTypeId: selectedIssueType.id,
       issueTypeName: selectedIssueType.name,
-      priority,
+      priority: selectedPriority.name,
       status: 'pending',
       createdAt: new Date().toISOString(),
     });
@@ -230,14 +244,19 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
         version: 1,
         content: [{ type: "paragraph", content: [{ text: description, type: "text" }] }],
       };
-      const payload = {
+      const payload: any = {
         fields: {
           project: { id: selectedProject.id },
           summary,
           description: adfDescription,
-          issuetype: { id: selectedIssueType.id },
+          issuetype: { name: selectedIssueType.name },
+          priority: { id: selectedPriority.id },
         },
       };
+
+      if (dueDate) {
+        payload.fields.duedate = dueDate.toISOString().split('T')[0];
+      }
 
       const response = await fetch(`https://${session.domain}/rest/api/3/issue`, {
         method: "POST",
@@ -245,8 +264,16 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.errors?.project || data.errorMessages?.[0] || "Failed to create task");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        let errorMsg = "Failed to create task";
+        if (data.errors && Object.keys(data.errors).length > 0) {
+          errorMsg = Object.entries(data.errors).map(([k, v]) => `${k}: ${v}`).join(", ");
+        } else if (data.errorMessages && data.errorMessages.length > 0) {
+          errorMsg = data.errorMessages.join(", ");
+        }
+        throw new Error(errorMsg);
+      }
 
       updateTask(localId, { status: 'synced', jiraKey: data.key });
       Alert.alert("Success", `Task created: ${data.key}`);
@@ -254,6 +281,8 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
       // reset form
       setSummary("");
       setDescription("");
+      setDueDate(null);
+      setSelectedPriority(null);
       onTaskCreated();
       onClose();
     } catch (error: any) {
@@ -322,11 +351,35 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
             {isProcessingVoice ? <ActivityIndicator size="small" color="#0052CC" /> : <FontAwesome5 name="microphone" size={24} color={isRecording ? "#FF5630" : "#0052CC"} />}
           </TouchableOpacity>
 
+          <CustomSelector
+            label="Priority:"
+            items={priorities}
+            selectedValue={selectedPriority}
+            onSelect={setSelectedPriority}
+            placeholder="Select a priority"
+            isLoading={isLoadingData}
+            authHeader={authHeader}
+          />
+
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Priority:</Text>
-            <View style={styles.dropdownSim}>
-              <Text style={styles.inputTextDark}>{priority}</Text>
-            </View>
+            <Text style={styles.label}>Due Date:</Text>
+            <TouchableOpacity style={styles.dropdownSim} onPress={() => setShowDatePicker(true)}>
+              <Text style={dueDate ? styles.inputTextDark : styles.inputText}>
+                {dueDate ? dueDate.toLocaleDateString() : "Select a due date (Optional)"}
+              </Text>
+              <FontAwesome5 name="calendar-alt" size={16} color="#6B778C" />
+            </TouchableOpacity>
+            {showDatePicker && (
+              <DateTimePicker
+                value={dueDate || new Date()}
+                mode="date"
+                display="default"
+                onChange={(event, selectedDate) => {
+                  setShowDatePicker(false);
+                  if (selectedDate) setDueDate(selectedDate);
+                }}
+              />
+            )}
           </View>
 
           <TouchableOpacity style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]} onPress={handleSubmit} disabled={isSubmitting}>
