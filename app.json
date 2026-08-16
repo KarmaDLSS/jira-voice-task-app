@@ -22,7 +22,7 @@
         "monochromeImage": "assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.jiravoicetaskapp"
+      "package": "com.jiravoicetaskapp"
     },
     "web": {
       "output": "static",
@@ -55,8 +55,7 @@
       "expo-status-bar",
       "expo-audio",
       "@react-native-community/datetimepicker",
-      "expo-web-browser",
-      "react-native-bootsplash"
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

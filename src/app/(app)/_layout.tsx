@@ -3,7 +3,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 export default function AppLayout() {
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: '#0052CC' }}>
+    <Tabs screenOptions={{ tabBarActiveTintColor: '#0052CC', headerShown: false }}>
       <Tabs.Screen 
         name="home" 
         options={{ 

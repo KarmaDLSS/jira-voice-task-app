@@ -14,11 +14,9 @@ import { Image } from "expo-image";
 import { FontAwesome5 } from "@expo/vector-icons";
 import { useAuth } from "../../ctx/authcontext";
 import { useTaskStore, LocalTask } from "../../store/taskStore";
-import CreateTaskModal from "../../components/CreateTaskModal";
+import TaskDetailsModal from "../../components/TaskDetailsModal";
 // @ts-ignore
 import { encode } from "base-64";
-import { useAudioRecorder, AudioModule, RecordingPresets, setAudioModeAsync } from "expo-audio";
-import * as FileSystem from 'expo-file-system';
 
 type FilterTab = 'All' | 'Synced' | 'Pending' | 'Failed';
 
@@ -30,43 +28,19 @@ export default function TasksScreen() {
 
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
   const [searchQuery, setSearchQuery] = useState("");
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  
+  const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [isDetailsVisible, setIsDetailsVisible] = useState(false);
 
-  const [projects, setProjects] = useState<any[]>([]);
-  const [issueTypes, setIssueTypes] = useState<any[]>([]);
-  const [priorities, setPriorities] = useState<any[]>([]);
   const [jiraTasks, setJiraTasks] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-
-  // Voice Search State
-  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isProcessingVoice, setIsProcessingVoice] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    })();
-  }, []);
 
   const fetchData = async () => {
     if (!session) return;
     try {
       const headers = { Authorization: authHeader!, Accept: "application/json" };
       
-      const projRes = await fetch(`https://${session.domain}/rest/api/3/project`, { headers });
-      if (projRes.ok) setProjects(await projRes.json());
-
-      const typeRes = await fetch(`https://${session.domain}/rest/api/3/issuetype`, { headers });
-      if (typeRes.ok) {
-        const types = await typeRes.json();
-        setIssueTypes(types.filter((t: any) => !t.subtask).filter((t: any, idx: number, self: any[]) => idx === self.findIndex((type) => type.name === t.name)));
-      }
-
-      const priorityRes = await fetch(`https://${session.domain}/rest/api/3/priority`, { headers });
-      if (priorityRes.ok) setPriorities(await priorityRes.json());
-
       const jql = encodeURIComponent('project IS NOT EMPTY ORDER BY created DESC');
       const searchRes = await fetch(`https://${session.domain}/rest/api/3/search/jql?jql=${jql}&fields=summary,project,created,priority`, { headers });
       if (searchRes.ok) {
@@ -75,11 +49,9 @@ export default function TasksScreen() {
       } else {
         const errData = await searchRes.json().catch(() => ({}));
         console.error("Search API failed:", searchRes.status, errData);
-        Alert.alert("Search API Failed", JSON.stringify(errData));
       }
     } catch (err: any) {
       console.error("Failed to fetch data:", err);
-      Alert.alert("Fetch Error", err.message);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -95,70 +67,6 @@ export default function TasksScreen() {
     setIsRefreshing(true);
     fetchData();
   };
-
-  const handleVoiceSearchPress = async () => {
-    if (isRecording) {
-      await stopRecording();
-    } else {
-      await startRecording();
-    }
-  };
-
-  async function startRecording() {
-    try {
-      const status = await AudioModule.requestRecordingPermissionsAsync();
-      if (!status.granted) {
-        Alert.alert("Permission Denied", "Microphone access is required.");
-        return;
-      }
-      await audioRecorder.prepareToRecordAsync();
-      audioRecorder.record();
-      setIsRecording(true);
-    } catch (err) {
-      console.error("Failed to start recording", err);
-    }
-  }
-
-  async function stopRecording() {
-    try {
-      await audioRecorder.stop();
-      setIsRecording(false);
-      const uri = audioRecorder.uri;
-      if (uri) processVoiceSearch(uri);
-    } catch (err) {
-      console.error("Failed to stop recording", err);
-    }
-  }
-
-  async function processVoiceSearch(uri: string) {
-    const apiKey = process.env.EXPO_PUBLIC_GROQ_API_KEY;
-    if (!apiKey) {
-      Alert.alert("Missing API Key", "EXPO_PUBLIC_GROQ_API_KEY is not set.");
-      return;
-    }
-    setIsProcessingVoice(true);
-    try {
-      const file = new FileSystem.File(uri);
-      const whisperRes = await file.upload("https://api.groq.com/openai/v1/audio/transcriptions", {
-        fieldName: "file",
-        mimeType: "audio/m4a",
-        httpMethod: "POST",
-        uploadType: FileSystem.UploadType.MULTIPART,
-        headers: { Authorization: `Bearer ${apiKey}` },
-        parameters: { model: "whisper-large-v3-turbo", language: "en", temperature: "0" },
-      });
-
-      if (whisperRes.status !== 200) throw new Error("Whisper API failed");
-      const transcript = JSON.parse(whisperRes.body).text;
-      if (transcript) {
-        setSearchQuery(transcript.trim().replace(/[.,!?]$/, '')); // clean up punctuation
-      }
-    } catch (error: any) {
-      Alert.alert("Voice Search Failed", error.message);
-    } finally {
-      setIsProcessingVoice(false);
-    }
-  }
 
   // Combine and format tasks
   const combinedTasks = useMemo(() => {
@@ -221,7 +129,13 @@ export default function TasksScreen() {
   }, [jiraTasks, localTasks, activeTab, searchQuery]);
 
   const renderTask = ({ item }: { item: any }) => (
-    <View style={styles.taskCard}>
+    <TouchableOpacity 
+      style={styles.taskCard} 
+      onPress={() => {
+        setSelectedTask(item);
+        setIsDetailsVisible(true);
+      }}
+    >
       <View style={styles.taskHeader}>
         <Text style={styles.taskTitle} numberOfLines={1}>{item.title}</Text>
         <View style={[styles.statusBadge, item.status === 'Synced' ? styles.badgeSynced : item.status === 'Pending' ? styles.badgePending : styles.badgeFailed]}>
@@ -235,7 +149,7 @@ export default function TasksScreen() {
         <Text style={styles.taskDate}>{item.date}</Text>
         <Text style={styles.taskPriority}> • <Text style={{fontWeight: 'bold'}}>{item.priority}</Text></Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
@@ -257,13 +171,6 @@ export default function TasksScreen() {
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
-        <TouchableOpacity onPress={handleVoiceSearchPress} style={styles.micIcon}>
-          {isProcessingVoice ? (
-             <ActivityIndicator size="small" color="#0052CC" />
-          ) : (
-            <FontAwesome5 name="microphone" size={16} color={isRecording ? "#FF5630" : "#0052CC"} />
-          )}
-        </TouchableOpacity>
         <TouchableOpacity style={styles.filterIcon}>
           <FontAwesome5 name="filter" size={18} color="#0052CC" />
         </TouchableOpacity>
@@ -282,7 +189,7 @@ export default function TasksScreen() {
       ) : (
         <SectionList
           sections={combinedTasks}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={renderTask}
           renderSectionHeader={({ section: { title } }) => (
             <Text style={styles.sectionHeader}>{title}</Text>
@@ -296,18 +203,10 @@ export default function TasksScreen() {
         />
       )}
 
-      <TouchableOpacity style={styles.fab} onPress={() => setIsModalVisible(true)}>
-        <FontAwesome5 name="plus" size={20} color="#FFFFFF" />
-      </TouchableOpacity>
-
-      <CreateTaskModal
-        visible={isModalVisible}
-        onClose={() => setIsModalVisible(false)}
-        onTaskCreated={handleRefresh}
-        projects={projects}
-        issueTypes={issueTypes}
-        priorities={priorities}
-        isLoadingData={isLoading}
+      <TaskDetailsModal
+        visible={isDetailsVisible}
+        onClose={() => setIsDetailsVisible(false)}
+        task={selectedTask}
       />
     </SafeAreaView>
   );
@@ -321,7 +220,6 @@ const styles = StyleSheet.create({
   searchContainer: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, marginBottom: 16 },
   searchIcon: { position: 'absolute', left: 32, zIndex: 1 },
   searchInput: { flex: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE1E6", borderRadius: 8, padding: 10, paddingLeft: 36, paddingRight: 40, fontSize: 14, color: "#172B4D" },
-  micIcon: { position: 'absolute', right: 60, zIndex: 1, padding: 4 },
   filterIcon: { marginLeft: 12, padding: 8 },
   tabsContainer: { flexDirection: "row", justifyContent: "space-around", borderBottomWidth: 1, borderBottomColor: "#DFE1E6", marginHorizontal: 20, marginBottom: 16 },
   tab: { paddingVertical: 10, paddingHorizontal: 16 },
@@ -345,6 +243,5 @@ const styles = StyleSheet.create({
   taskFooter: { flexDirection: "row", alignItems: "center" },
   taskDate: { fontSize: 12, color: "#A5ADBA" },
   taskPriority: { fontSize: 12, color: "#A5ADBA" },
-  fab: { position: "absolute", bottom: 24, right: 24, backgroundColor: "#0052CC", width: 56, height: 56, borderRadius: 28, justifyContent: "center", alignItems: "center", elevation: 4, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84 },
   emptyText: { textAlign: "center", color: "#6B778C", marginTop: 40, fontSize: 16 },
 });

@@ -1,5 +1,4 @@
-import { router } from "expo-router";
-import { Redirect } from "expo-router";
+import { router, Redirect } from "expo-router";
 import { useAuth } from "../ctx/authcontext";
 // @ts-ignore
 import { encode } from "base-64";
@@ -15,29 +14,34 @@ import {
   Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
 export default function LoginScreen() {
-  // State variables for the inputs
   const [domain, setDomain] = useState("");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const { session, signIn } = useAuth();
+
   if (session) {
     return <Redirect href="/(app)/home" />;
   }
-  // The connection and validation logic
+
   const handleConnect = async () => {
-    // 1. Validation
     if (!domain || !email || !token) {
       Alert.alert("Error", "Fields cannot be empty.");
       return;
     }
 
-    // 2. Auth Header Generation
     const authHeader = "Basic " + encode(`${email.trim()}:${token.trim()}`);
-    const cleanDomain = domain.trim().replace(/\/$/, "");
+    let cleanDomain = domain.trim().replace(/\/$/, "");
+    
+    // Strip http:// or https:// if the user included it
+    if (cleanDomain.startsWith("http://")) {
+      cleanDomain = cleanDomain.replace("http://", "");
+    } else if (cleanDomain.startsWith("https://")) {
+      cleanDomain = cleanDomain.replace("https://", "");
+    }
 
     try {
-      // 3. Verification Ping to Jira
       const response = await fetch(`https://${cleanDomain}/rest/api/3/myself`, {
         method: "GET",
         headers: {
@@ -53,7 +57,7 @@ export default function LoginScreen() {
             domain: cleanDomain,
             email: email.trim(),
             apiToken: token.trim(),
-          }),
+          })
         );
         await signIn({
           domain: cleanDomain,
@@ -66,15 +70,13 @@ export default function LoginScreen() {
     } catch (error) {
       Alert.alert(
         "Network Error",
-        "Could not connect to Jira. Check your internet and domain name.",
+        "Could not connect to Jira. Check your internet and domain name."
       );
     }
   };
 
-  // The UI Rendering
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header Section */}
       <View style={styles.headerContainer}>
         <View style={styles.logoPlaceholder}>
           <Image
@@ -86,7 +88,6 @@ export default function LoginScreen() {
         <Text style={styles.title}>Connect your Jira Account</Text>
       </View>
 
-      {/* Input Section */}
       <View style={styles.formContainer}>
         <Text style={styles.label}>Jira Domain</Text>
         <TextInput
@@ -121,7 +122,6 @@ export default function LoginScreen() {
         />
       </View>
 
-      {/* Action Section */}
       <TouchableOpacity style={styles.button} onPress={handleConnect}>
         <Text style={styles.buttonText}>Connect</Text>
       </TouchableOpacity>
@@ -129,7 +129,6 @@ export default function LoginScreen() {
   );
 }
 
-// Styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -139,21 +138,16 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 24,
   },
   logoPlaceholder: {
-    width: 100,
-    height: 100,
+    width: 90,
+    height: 90,
     backgroundColor: "#0052CC",
     borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
-  },
-  logoText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-    textAlign: "center",
+    marginBottom: 12,
   },
   title: {
     fontSize: 22,
@@ -161,12 +155,12 @@ const styles = StyleSheet.create({
     color: "#172B4D",
   },
   formContainer: {
-    marginBottom: 32,
+    marginBottom: 20,
   },
   label: {
     fontSize: 14,
     color: "#0052CC",
-    marginBottom: 8,
+    marginBottom: 6,
     fontWeight: "600",
   },
   input: {
@@ -174,14 +168,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#DFE1E6",
     borderRadius: 8,
-    padding: 14,
-    marginBottom: 16,
-    fontSize: 16,
+    padding: 12,
+    marginBottom: 12,
+    fontSize: 15,
   },
   button: {
     backgroundColor: "#0052CC",
     borderRadius: 8,
-    paddingVertical: 16,
+    paddingVertical: 14,
     alignItems: "center",
   },
   buttonText: {
@@ -190,8 +184,8 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
   logo: {
-    width: 120,
-    height: 120,
-    marginBottom: 16,
+    width: 100,
+    height: 100,
   },
 });
+
