@@ -88,8 +88,9 @@ interface CreateTaskModalProps {
 }
 
 export default function CreateTaskModal({ visible, onClose, onTaskCreated, projects, issueTypes, priorities, isLoadingData }: CreateTaskModalProps) {
-  const { session } = useAuth();
-  const authHeader = session ? `Basic ${encode(`${session.email}:${session.apiToken}`)}` : undefined;
+  const { session, getApiConfig } = useAuth();
+  const apiConfig = getApiConfig();
+  const authHeader = apiConfig?.headers?.Authorization;
   const addTask = useTaskStore((state) => state.addTask);
   const updateTask = useTaskStore((state) => state.updateTask);
 
@@ -258,9 +259,11 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
         payload.fields.duedate = dueDate.toISOString().split('T')[0];
       }
 
-      const response = await fetch(`https://${session.domain}/rest/api/3/issue`, {
+      if (!apiConfig) return;
+
+      const response = await fetch(`${apiConfig.baseUrl}/issue`, {
         method: "POST",
-        headers: { Authorization: authHeader!, Accept: "application/json", "Content-Type": "application/json" },
+        headers: { ...apiConfig.headers, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 

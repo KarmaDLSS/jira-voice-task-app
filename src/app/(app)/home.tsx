@@ -11,7 +11,7 @@ import CreateTaskModal from "../../components/CreateTaskModal";
 
 export default function HomeScreen() {
   const { tasks: localTasks } = useTaskStore();
-  const { session } = useAuth();
+  const { session, getApiConfig } = useAuth();
   
   // Stats
   const today = new Date().toDateString();
@@ -28,19 +28,20 @@ export default function HomeScreen() {
   const fetchMetadata = async () => {
     if (!session) return;
     try {
-      const authHeader = `Basic ${encode(`${session.email}:${session.apiToken}`)}`;
-      const headers = { Authorization: authHeader, Accept: "application/json" };
+      const apiConfig = getApiConfig();
+      if (!apiConfig) return;
+      const { baseUrl, headers } = apiConfig;
       
-      const projRes = await fetch(`https://${session.domain}/rest/api/3/project`, { headers });
+      const projRes = await fetch(`${baseUrl}/project`, { headers });
       if (projRes.ok) setProjects(await projRes.json());
 
-      const typeRes = await fetch(`https://${session.domain}/rest/api/3/issuetype`, { headers });
+      const typeRes = await fetch(`${baseUrl}/issuetype`, { headers });
       if (typeRes.ok) {
         const types = await typeRes.json();
         setIssueTypes(types.filter((t: any) => !t.subtask).filter((t: any, idx: number, self: any[]) => idx === self.findIndex((type: any) => type.name === t.name)));
       }
 
-      const priorityRes = await fetch(`https://${session.domain}/rest/api/3/priority`, { headers });
+      const priorityRes = await fetch(`${baseUrl}/priority`, { headers });
       if (priorityRes.ok) setPriorities(await priorityRes.json());
 
     } catch (err: any) {

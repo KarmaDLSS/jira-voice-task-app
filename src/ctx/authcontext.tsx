@@ -2,12 +2,22 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { router, useSegments } from "expo-router";
+// @ts-ignore
+import { encode } from "base-64";
 
 // 1. Define the actual Atlassian Session structure
 export interface JiraSession {
-  domain: string;
-  email: string;
-  apiToken: string;
+  authType: 'basic' | 'oauth';
+  domain?: string;
+  email?: string;
+  apiToken?: string;
+  accessToken?: string;
+  cloudId?: string;
+}
+
+export interface JiraApiConfig {
+  baseUrl: string;
+  headers: Record<string, string>;
 }
 
 interface AuthState {
@@ -15,14 +25,16 @@ interface AuthState {
   isLoading: boolean;
   signIn: (sessionData: JiraSession) => Promise<void>;
   signOut: () => Promise<void>;
+  getApiConfig: () => JiraApiConfig | null;
 }
 
 // 2. Create the Context
 const AuthContext = createContext<AuthState>({
   session: null,
   isLoading: true,
-  signIn: async () => {},
-  signOut: async () => {},
+  signIn: async () => { },
+  signOut: async () => { },
+  getApiConfig: () => null,
 });
 
 // 3. Custom Hook for easy access
@@ -47,9 +59,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (storedSession) {
           const parsed = JSON.parse(storedSession);
           setSession({
+            authType: parsed.authType || 'basic',
             domain: parsed.domain,
             email: parsed.email,
             apiToken: parsed.apiToken || parsed.token || "",
+            accessToken: parsed.accessToken,
+            cloudId: parsed.cloudId,
           });
         }
       } catch (error) {
@@ -110,8 +125,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSession(null);
   };
 
+  const getApiConfig = (): JiraApiConfig | null => {
+    if (!session) return null;
+
+    if (session.authType === 'oauth') {
+      return {
+        baseUrl: `https://api.atlassian.com/ex/jira/${session.cloudId}/rest/api/3`,
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+          Accept: "application/json",
+        },
+      };
+    } else {
+      const authHeader = `Basic ${encode(`${session.email}:${session.apiToken}`)}`;
+      return {
+        baseUrl: `https://${session.domain}/rest/api/3`,
+        headers: {
+          Authorization: authHeader,
+          Accept: "application/json",
+        },
+      };
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ session, isLoading, signIn, signOut }}>
+    <AuthContext.Provider value={{ session, isLoading, signIn, signOut, getApiConfig }}>
       {children}
     </AuthContext.Provider>
   );

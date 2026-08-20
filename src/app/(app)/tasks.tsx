@@ -21,8 +21,7 @@ import { encode } from "base-64";
 type FilterTab = 'All' | 'Synced' | 'Pending' | 'Failed';
 
 export default function TasksScreen() {
-  const { session, signOut } = useAuth();
-  const authHeader = session ? `Basic ${encode(`${session.email}:${session.apiToken}`)}` : undefined;
+  const { session, signOut, getApiConfig } = useAuth();
 
   const { tasks: localTasks } = useTaskStore();
 
@@ -39,10 +38,11 @@ export default function TasksScreen() {
   const fetchData = async () => {
     if (!session) return;
     try {
-      const headers = { Authorization: authHeader!, Accept: "application/json" };
+      const apiConfig = getApiConfig();
+      if (!apiConfig) return;
       
       const jql = encodeURIComponent('project IS NOT EMPTY ORDER BY created DESC');
-      const searchRes = await fetch(`https://${session.domain}/rest/api/3/search/jql?jql=${jql}&fields=summary,project,created,priority`, { headers });
+      const searchRes = await fetch(`${apiConfig.baseUrl}/search/jql?jql=${jql}&fields=summary,project,created,priority`, { headers: apiConfig.headers });
       if (searchRes.ok) {
         const searchData = await searchRes.json();
         setJiraTasks(searchData.issues || []);

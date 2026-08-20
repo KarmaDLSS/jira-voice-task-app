@@ -74,8 +74,9 @@ const SettingSelector = ({ label, icon, items, selectedValue, onSelect, isLoadin
 };
 
 export default function SettingsScreen() {
-  const { session } = useAuth();
-  const authHeader = session ? `Basic ${encode(`${session.email}:${session.apiToken}`)}` : undefined;
+  const { session, getApiConfig } = useAuth();
+  const apiConfig = getApiConfig();
+  const authHeader = apiConfig?.headers?.Authorization;
 
   const [projects, setProjects] = useState<any[]>([]);
   const [issueTypes, setIssueTypes] = useState<any[]>([]);
@@ -90,16 +91,17 @@ export default function SettingsScreen() {
       if (!session) return;
       setIsLoading(true);
       try {
-        const headers = { Authorization: authHeader!, Accept: "application/json" };
+        if (!apiConfig) return;
+        const { baseUrl, headers } = apiConfig;
         
-        const projRes = await fetch(`https://${session.domain}/rest/api/3/project`, { headers });
+        const projRes = await fetch(`${baseUrl}/project`, { headers });
         if (projRes.ok) {
           const projs = await projRes.json();
           setProjects(projs);
           if (projs.length > 0) setSelectedProject(projs[0]);
         }
   
-        const typeRes = await fetch(`https://${session.domain}/rest/api/3/issuetype`, { headers });
+        const typeRes = await fetch(`${baseUrl}/issuetype`, { headers });
         if (typeRes.ok) {
           const types = await typeRes.json();
           const filteredTypes = types.filter((t: any) => !t.subtask).filter((t: any, idx: number, self: any[]) => idx === self.findIndex((type) => type.name === t.name));
