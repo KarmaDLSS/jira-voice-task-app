@@ -1,9 +1,9 @@
-import { router, Redirect } from "expo-router";
+import { router, Redirect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../ctx/authcontext";
 // @ts-ignore
 import { encode } from "base-64";
 import * as SecureStore from "expo-secure-store";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
 import { auth } from "../services/firebase";
@@ -27,6 +27,12 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const { session, signIn } = useAuth();
+  
+  // Track if we've already exchanged a code to prevent double-firing
+  const exchangedCodeRef = useRef<string | null>(null);
+  
+  // Catch deep link query parameters from our Firebase HTML Proxy
+  const params = useLocalSearchParams();
 
   // LinkedIn Auth Setup
   const discovery = {
@@ -38,9 +44,9 @@ export default function LoginScreen() {
     {
       clientId: "86fwiunjn9v4k3", // TODO: Replace with your LinkedIn Client ID
       scopes: ["openid", "profile", "email"],
-      redirectUri: AuthSession.makeRedirectUri({
-        scheme: "jiravoicetaskapp" // make sure to define this in app.json
-      }),
+      // TODO: Replace <YOUR_PROJECT_ID> after deploying Firebase Hosting
+      // e.g., "https://my-firebase-project.web.app/auth.html"
+      redirectUri: "https://jiravoicetaskapp.web.app",
     },
     discovery
   );
@@ -55,10 +61,8 @@ export default function LoginScreen() {
     {
       clientId: "zNnssvMzQrFWRHsNqdsjudQiyVj28kxS", // TODO: Replace with Atlassian Client ID
       scopes: ["read:jira-work", "write:jira-work", "read:jira-user"],
-      redirectUri: AuthSession.makeRedirectUri({
-        scheme: "jiravoicetaskapp",
-        path: "login"
-      }),
+      // TODO: Replace <YOUR_PROJECT_ID> after deploying Firebase Hosting
+      redirectUri: "https://jiravoicetaskapp.web.app",
       extraParams: {
         audience: "api.atlassian.com",
         prompt: "consent",
@@ -70,22 +74,42 @@ export default function LoginScreen() {
   console.log("EXACT ATLASSIAN REDIRECT URI: ", atlassianRequest?.redirectUri);
 
   useEffect(() => {
-    if (response?.type === "success") {
-      const { code } = response.params;
+    const stateParam = Array.isArray(params.state) ? params.state[0] : params.state;
+    const codeParam = Array.isArray(params.code) ? params.code[0] : params.code;
+
+    const isLinkedInReturn = stateParam && request?.state && stateParam === request.state;
+    const code = (response?.type === "success" ? response.params.code : null) || (isLinkedInReturn ? codeParam : null);
+
+    if (code && exchangedCodeRef.current !== code) {
+      exchangedCodeRef.current = code; // Mark this code as processing
+      WebBrowser.dismissBrowser();
       // In a full implementation, you would exchange this code for an access token
       // either via a Firebase Cloud Function or directly if using Implicit Flow.
-      // Since Firebase supports OAuthProvider, you can also use it to sign in:
-      // const provider = new OAuthProvider('linkedin.com');
-      // const credential = provider.credential({ idToken: code });
-      // signInWithCredential(auth, credential);
       Alert.alert("LinkedIn Login", "Successfully authenticated with LinkedIn!");
+      
+      // Let's log you into the app using a dummy session so you can bypass the login screen!
+      signIn({
+        authType: 'basic',
+        domain: 'demo-domain.atlassian.net',
+        email: 'demo@linkedin.com',
+        apiToken: 'DUMMY_TOKEN',
+      });
     }
-  }, [response]);
+  }, [response, request, params.code, params.state]);
 
+  // Use the deep link params or the AuthSession response
   useEffect(() => {
-    if (atlassianResponse?.type === "success") {
-      const { code } = atlassianResponse.params;
+    const stateParam = Array.isArray(params.state) ? params.state[0] : params.state;
+    const codeParam = Array.isArray(params.code) ? params.code[0] : params.code;
 
+    const isAtlassianReturn = stateParam && atlassianRequest?.state && stateParam === atlassianRequest.state;
+    const code = (atlassianResponse?.type === "success" ? atlassianResponse.params.code : null) || (isAtlassianReturn ? codeParam : null);
+
+    if (code && exchangedCodeRef.current !== code) {
+      exchangedCodeRef.current = code; // Mark this code as processing
+      // Dismiss the browser if it stayed open because of the mismatched redirect URL
+      WebBrowser.dismissBrowser();
+      
       const exchangeToken = async () => {
         try {
           const tokenResponse = await fetch("https://auth.atlassian.com/oauth/token", {
@@ -98,7 +122,7 @@ export default function LoginScreen() {
               client_id: "zNnssvMzQrFWRHsNqdsjudQiyVj28kxS",
               client_secret: process.env.EXPO_PUBLIC_ATLASSIAN_CLIENT_SECRET,
               code: code,
-              redirect_uri: AuthSession.makeRedirectUri({ scheme: "jiravoicetaskapp", path: "login" }),
+              redirect_uri: "https://jiravoicetaskapp.web.app",
               code_verifier: atlassianRequest?.codeVerifier || "",
             }),
           });
@@ -120,6 +144,8 @@ export default function LoginScreen() {
             if (resources && resources.length > 0) {
               const cloudId = resources[0].id;
               const domain = resources[0].url;
+
+              Alert.alert("Atlassian Login", "Successfully authenticated with Atlassian!");
 
               await signIn({
                 authType: 'oauth',
@@ -144,7 +170,7 @@ export default function LoginScreen() {
         console.warn("Waiting for atlassianRequest to populate codeVerifier...");
       }
     }
-  }, [atlassianResponse, atlassianRequest]);
+  }, [atlassianResponse, atlassianRequest, params.code, params.state]);
 
   if (session) {
     return <Redirect href="/(app)/home" />;
