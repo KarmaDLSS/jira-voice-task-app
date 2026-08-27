@@ -8,11 +8,14 @@ import { useAuth } from "../../ctx/authcontext";
 // @ts-ignore
 import { encode } from "base-64";
 import CreateTaskModal from "../../components/CreateTaskModal";
+import { useTheme, useThemeMode } from "../../hooks/use-theme";
 
 export default function HomeScreen() {
+  const colors = useTheme();
+  const { themeMode, setThemeMode } = useThemeMode();
   const { tasks: localTasks } = useTaskStore();
   const { session, getApiConfig } = useAuth();
-  
+
   // Stats
   const today = new Date().toDateString();
   const createdTodayCount = localTasks.filter(t => new Date(t.createdAt).toDateString() === today).length;
@@ -31,7 +34,7 @@ export default function HomeScreen() {
       const apiConfig = getApiConfig();
       if (!apiConfig) return;
       const { baseUrl, headers } = apiConfig;
-      
+
       const projRes = await fetch(`${baseUrl}/project`, { headers });
       if (projRes.ok) setProjects(await projRes.json());
 
@@ -57,56 +60,65 @@ export default function HomeScreen() {
   }, [session]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <Image source={require("../../../assets/images/splashscreen.png")} style={styles.logo} contentFit="contain" />
-        <Text style={styles.headerTitle}>Dashboard</Text>
-        <View style={{ width: 40 }} />
+        <Text style={[styles.headerTitle, { color: colors.primary }]}>Dashboard</Text>
+        <TouchableOpacity
+          style={[styles.themeToggle, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={() => setThemeMode(themeMode === 'dark' ? 'light' : themeMode === 'light' ? 'dark' : 'dark')}
+        >
+          <FontAwesome5
+            name={themeMode === 'dark' ? 'sun' : 'moon'}
+            size={16}
+            color={colors.primary}
+          />
+        </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* Quick Stats Card */}
-        <View style={styles.statsCard}>
+        <View style={[styles.statsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{createdTodayCount}</Text>
-            <Text style={styles.statLabel}>Created Today</Text>
+            <Text style={[styles.statNumber, { color: colors.text }]}>{createdTodayCount}</Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Created Today</Text>
           </View>
-          <View style={styles.statDivider} />
+          <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statNumber, { color: "#FF8B00" }]}>{pendingSyncCount}</Text>
-            <Text style={styles.statLabel}>Pending Sync</Text>
+            <Text style={[styles.statNumber, { color: colors.warningText }]}>{pendingSyncCount}</Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Pending Sync</Text>
           </View>
         </View>
 
         {/* Quick Voice Action */}
         <View style={styles.voiceActionContainer}>
-          <Text style={styles.voiceActionText}>Tap to create a task</Text>
-          <TouchableOpacity style={styles.bigMicButton} onPress={() => setIsModalVisible(true)}>
+          <Text style={[styles.voiceActionText, { color: colors.textSecondary }]}>Tap to create a task</Text>
+          <TouchableOpacity style={[styles.bigMicButton, { backgroundColor: colors.primary, shadowColor: colors.primary }]} onPress={() => setIsModalVisible(true)}>
             <FontAwesome5 name="microphone" size={40} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
         {/* Recent Activity */}
-        <Text style={styles.sectionTitle}>Recent Activity</Text>
-        <View style={styles.activityCard}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent Activity</Text>
+        <View style={[styles.activityCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {localTasks.slice(0, 3).map((task) => (
             <View key={task.id} style={styles.activityRow}>
-              <MaterialCommunityIcons 
-                name={task.status === 'synced' ? "check-circle" : task.status === 'pending' ? "clock-outline" : "alert-circle"} 
-                size={20} 
-                color={task.status === 'synced' ? "#006644" : task.status === 'pending' ? "#FF8B00" : "#BF2600"} 
+              <MaterialCommunityIcons
+                name={task.status === 'synced' ? "check-circle" : task.status === 'pending' ? "clock-outline" : "alert-circle"}
+                size={20}
+                color={task.status === 'synced' ? colors.successText : task.status === 'pending' ? colors.warningText : colors.dangerText}
               />
-              <Text style={styles.activityText} numberOfLines={1}>
+              <Text style={[styles.activityText, { color: colors.text }]} numberOfLines={1}>
                 "{task.title}" {task.status === 'synced' ? `synced to ${task.jiraKey}` : task.status === 'pending' ? 'pending sync' : 'failed to sync'}
               </Text>
             </View>
           ))}
           {localTasks.length === 0 && (
-            <Text style={{color: "#6B778C", textAlign: "center", paddingVertical: 10}}>No recent activity</Text>
+            <Text style={{ color: colors.textSecondary, textAlign: "center", paddingVertical: 10 }}>No recent activity</Text>
           )}
         </View>
       </ScrollView>
-      
+
       <CreateTaskModal
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
@@ -121,21 +133,22 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#F4F5F7" },
+  safeArea: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16 },
-  logo: { width: 40, height: 40 },
-  headerTitle: { fontSize: 22, fontWeight: "bold", color: "#0052CC", flex: 1, textAlign: 'center' },
+  logo: { width: 48, height: 48, borderRadius: 8 },
+  themeToggle: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center", borderWidth: 1 },
+  headerTitle: { fontSize: 22, fontWeight: "bold", flex: 1, textAlign: 'center' },
   content: { padding: 20 },
-  statsCard: { flexDirection: "row", backgroundColor: "#FFFFFF", borderRadius: 8, padding: 20, marginBottom: 24, borderWidth: 1, borderColor: "#DFE1E6", justifyContent: "space-around" },
+  statsCard: { flexDirection: "row", borderRadius: 8, padding: 20, marginBottom: 24, borderWidth: 1, justifyContent: "space-around" },
   statItem: { alignItems: "center" },
-  statNumber: { fontSize: 28, fontWeight: "bold", color: "#172B4D" },
-  statLabel: { fontSize: 13, color: "#6B778C", marginTop: 4 },
-  statDivider: { width: 1, backgroundColor: "#DFE1E6", height: "100%" },
+  statNumber: { fontSize: 28, fontWeight: "bold" },
+  statLabel: { fontSize: 13, marginTop: 4 },
+  statDivider: { width: 1, height: "100%" },
   voiceActionContainer: { alignItems: "center", marginVertical: 30 },
-  voiceActionText: { fontSize: 16, color: "#5E6C84", marginBottom: 16 },
-  bigMicButton: { width: 100, height: 100, borderRadius: 50, backgroundColor: "#0052CC", justifyContent: "center", alignItems: "center", elevation: 8, shadowColor: "#0052CC", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
-  sectionTitle: { fontSize: 16, fontWeight: "bold", color: "#42526E", marginBottom: 12 },
-  activityCard: { backgroundColor: "#FFFFFF", borderRadius: 8, padding: 16, borderWidth: 1, borderColor: "#DFE1E6" },
+  voiceActionText: { fontSize: 16, marginBottom: 16 },
+  bigMicButton: { width: 100, height: 100, borderRadius: 50, justifyContent: "center", alignItems: "center", elevation: 8, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
+  sectionTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 12 },
+  activityCard: { borderRadius: 8, padding: 16, borderWidth: 1 },
   activityRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
-  activityText: { fontSize: 14, color: "#172B4D", marginLeft: 12, flex: 1 },
+  activityText: { fontSize: 14, marginLeft: 12, flex: 1 },
 });

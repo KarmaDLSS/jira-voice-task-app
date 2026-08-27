@@ -19,11 +19,14 @@ import { useAuth } from "../ctx/authcontext";
 import { JiraProject } from "@/interfaces/MyProjects";
 import { useTaskStore } from "../store/taskStore";
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useTheme } from "../hooks/use-theme";
 // @ts-ignore
 import { encode } from "base-64";
 
 const CustomSelector = ({ label, items, selectedValue, onSelect, placeholder, isLoading, authHeader }: any) => {
   const [modalVisible, setModalVisible] = useState(false);
+  const colors = useTheme();
+
   const getIconUrl = (item: any) => {
     if (!item) return null;
     if (item.avatarUrls?.["24x24"]) return item.avatarUrls["24x24"];
@@ -41,34 +44,34 @@ const CustomSelector = ({ label, items, selectedValue, onSelect, placeholder, is
   };
   return (
     <View style={styles.inputGroup}>
-      <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity style={styles.dropdownSim} onPress={() => setModalVisible(true)} disabled={isLoading}>
+      <Text style={[styles.label, { color: colors.primary }]}>{label}</Text>
+      <TouchableOpacity style={[styles.dropdownSim, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => setModalVisible(true)} disabled={isLoading}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           {!isLoading && selectedValue && renderIcon(selectedValue, { width: 20, height: 20, marginRight: 8, borderRadius: 4 })}
-          <Text style={selectedValue ? styles.inputTextDark : styles.inputText}>
+          <Text style={selectedValue ? [styles.inputTextDark, { color: colors.text }] : [styles.inputText, { color: colors.placeholder }]}>
             {isLoading ? "Loading..." : selectedValue?.name || placeholder}
           </Text>
         </View>
-        {isLoading ? <ActivityIndicator size="small" color="#6B778C" /> : <FontAwesome5 name="caret-down" size={16} color="#6B778C" />}
+        {isLoading ? <ActivityIndicator size="small" color={colors.placeholder} /> : <FontAwesome5 name="caret-down" size={16} color={colors.placeholder} />}
       </TouchableOpacity>
       <Modal visible={modalVisible} animationType="slide" transparent={true}>
-        <View style={styles.innerModalOverlay}>
-          <View style={styles.innerModalContent}>
-            <Text style={styles.modalHeader}>Select {label}</Text>
+        <View style={[styles.innerModalOverlay, { backgroundColor: colors.modalOverlay }]}>
+          <View style={[styles.innerModalContent, { backgroundColor: colors.card }]}>
+            <Text style={[styles.modalHeader, { color: colors.text }]}>Select {label}</Text>
             <FlatList
               data={items}
               keyExtractor={(item: any) => item.id.toString()}
               renderItem={({ item }) => (
-                <TouchableOpacity style={styles.modalItem} onPress={() => { onSelect(item); setModalVisible(false); }}>
+                <TouchableOpacity style={[styles.modalItem, { borderBottomColor: colors.border }]} onPress={() => { onSelect(item); setModalVisible(false); }}>
                   <View style={{ flexDirection: "row", alignItems: "center" }}>
                     {renderIcon(item, { width: 24, height: 24, marginRight: 12, borderRadius: 4 })}
-                    <Text style={styles.modalItemText}>{item.name}</Text>
+                    <Text style={[styles.modalItemText, { color: colors.text }]}>{item.name}</Text>
                   </View>
                 </TouchableOpacity>
               )}
             />
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setModalVisible(false)}>
-              <Text style={styles.modalCloseText}>Cancel</Text>
+            <TouchableOpacity style={[styles.modalCloseBtn, { backgroundColor: colors.background }]} onPress={() => setModalVisible(false)}>
+              <Text style={[styles.modalCloseText, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -88,6 +91,7 @@ interface CreateTaskModalProps {
 }
 
 export default function CreateTaskModal({ visible, onClose, onTaskCreated, projects, issueTypes, priorities, isLoadingData }: CreateTaskModalProps) {
+  const colors = useTheme();
   const { session, getApiConfig } = useAuth();
   const apiConfig = getApiConfig();
   const authHeader = apiConfig?.headers?.Authorization;
@@ -300,11 +304,11 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Create New Task</Text>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Create New Task</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <FontAwesome5 name="times" size={24} color="#172B4D" />
+            <FontAwesome5 name="times" size={24} color={colors.text} />
           </TouchableOpacity>
         </View>
 
@@ -329,16 +333,16 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
           />
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Summary Title:</Text>
-            <TextInput style={styles.input} placeholder="login issue on checkout" placeholderTextColor="#A5ADBA" value={summary} onChangeText={setSummary} />
+            <Text style={[styles.label, { color: colors.primary }]}>Summary Title:</Text>
+            <TextInput style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]} placeholder="login issue on checkout" placeholderTextColor={colors.placeholder} value={summary} onChangeText={setSummary} />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Description:</Text>
+            <Text style={[styles.label, { color: colors.primary }]}>Description:</Text>
             <TextInput
-              style={[styles.input, styles.textArea]}
+              style={[styles.input, styles.textArea, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
               placeholder="users are unable to login..."
-              placeholderTextColor="#A5ADBA"
+              placeholderTextColor={colors.placeholder}
               multiline
               numberOfLines={4}
               value={description}
@@ -347,11 +351,11 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
             />
           </View>
 
-          <TouchableOpacity style={[styles.voiceButton, isRecording && styles.voiceButtonActive, isProcessingVoice && { opacity: 0.7 }]} onPress={handleRecordPress} disabled={isProcessingVoice}>
-            <Text style={styles.voiceButtonText}>
+          <TouchableOpacity style={[styles.voiceButton, { backgroundColor: colors.card, borderColor: colors.border }, isRecording && { borderColor: colors.micActiveIcon, backgroundColor: colors.micActiveBg }, isProcessingVoice && { opacity: 0.7 }]} onPress={handleRecordPress} disabled={isProcessingVoice}>
+            <Text style={[styles.voiceButtonText, { color: colors.text }]}>
               Voice To Text <Text style={styles.voiceButtonSubtext}>{isProcessingVoice ? "processing..." : isRecording ? "recording..." : "tap mic to record"}</Text>
             </Text>
-            {isProcessingVoice ? <ActivityIndicator size="small" color="#0052CC" /> : <FontAwesome5 name="microphone" size={24} color={isRecording ? "#FF5630" : "#0052CC"} />}
+            {isProcessingVoice ? <ActivityIndicator size="small" color={colors.primary} /> : <FontAwesome5 name="microphone" size={24} color={isRecording ? colors.micActiveIcon : colors.primary} />}
           </TouchableOpacity>
 
           <CustomSelector
@@ -365,12 +369,12 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
           />
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Due Date:</Text>
-            <TouchableOpacity style={styles.dropdownSim} onPress={() => setShowDatePicker(true)}>
-              <Text style={dueDate ? styles.inputTextDark : styles.inputText}>
+            <Text style={[styles.label, { color: colors.primary }]}>Due Date:</Text>
+            <TouchableOpacity style={[styles.dropdownSim, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => setShowDatePicker(true)}>
+              <Text style={dueDate ? [styles.inputTextDark, { color: colors.text }] : [styles.inputText, { color: colors.placeholder }]}>
                 {dueDate ? dueDate.toLocaleDateString() : "Select a due date (Optional)"}
               </Text>
-              <FontAwesome5 name="calendar-alt" size={16} color="#6B778C" />
+              <FontAwesome5 name="calendar-alt" size={16} color={colors.placeholder} />
             </TouchableOpacity>
             {showDatePicker && (
               <DateTimePicker
@@ -385,7 +389,7 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
             )}
           </View>
 
-          <TouchableOpacity style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]} onPress={handleSubmit} disabled={isSubmitting}>
+          <TouchableOpacity style={[styles.submitButton, { backgroundColor: colors.primary }, isSubmitting && styles.submitButtonDisabled]} onPress={handleSubmit} disabled={isSubmitting}>
             {isSubmitting ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.submitButtonText}>Create Task</Text>}
           </TouchableOpacity>
         </ScrollView>
@@ -395,30 +399,29 @@ export default function CreateTaskModal({ visible, onClose, onTaskCreated, proje
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F4F5F7" },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: "#DFE1E6" },
-  headerTitle: { fontSize: 20, fontWeight: "bold", color: "#172B4D" },
+  container: { flex: 1 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1 },
+  headerTitle: { fontSize: 20, fontWeight: "bold" },
   closeBtn: { padding: 4 },
   scrollContent: { padding: 24, paddingBottom: 100 },
   inputGroup: { marginBottom: 20 },
-  label: { fontSize: 14, color: "#0052CC", marginBottom: 8, fontWeight: "500" },
-  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE1E6", borderRadius: 8, padding: 12, fontSize: 14, color: "#172B4D" },
-  dropdownSim: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE1E6", borderRadius: 8, padding: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  inputText: { fontSize: 14, color: "#A5ADBA" },
-  inputTextDark: { fontSize: 14, color: "#172B4D" },
+  label: { fontSize: 14, marginBottom: 8, fontWeight: "500" },
+  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 14 },
+  dropdownSim: { borderWidth: 1, borderRadius: 8, padding: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  inputText: { fontSize: 14 },
+  inputTextDark: { fontSize: 14 },
   textArea: { height: 100 },
-  voiceButton: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE1E6", borderRadius: 8, padding: 16, marginBottom: 20 },
-  voiceButtonActive: { borderColor: "#FF5630", backgroundColor: "#FFF0ED" },
-  voiceButtonText: { fontSize: 14, color: "#172B4D", fontWeight: "500" },
-  voiceButtonSubtext: { color: "#A5ADBA", fontWeight: "normal" },
-  submitButton: { backgroundColor: "#0052CC", borderRadius: 8, paddingVertical: 16, alignItems: "center", marginTop: 16, flexDirection: "row", justifyContent: "center" },
-  submitButtonDisabled: { backgroundColor: "#A5ADBA" },
+  voiceButton: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderRadius: 8, padding: 16, marginBottom: 20 },
+  voiceButtonText: { fontSize: 14, fontWeight: "500" },
+  voiceButtonSubtext: { fontWeight: "normal" },
+  submitButton: { borderRadius: 8, paddingVertical: 16, alignItems: "center", marginTop: 16, flexDirection: "row", justifyContent: "center" },
+  submitButtonDisabled: { opacity: 0.5 },
   submitButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
-  innerModalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(9, 30, 66, 0.54)" },
-  innerModalContent: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: "60%", padding: 20 },
-  modalHeader: { fontSize: 18, fontWeight: "bold", color: "#172B4D", marginBottom: 16 },
-  modalItem: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "#EBECF0" },
-  modalItemText: { fontSize: 16, color: "#172B4D" },
-  modalCloseBtn: { marginTop: 20, padding: 16, backgroundColor: "#F4F5F7", borderRadius: 8, alignItems: "center" },
-  modalCloseText: { color: "#42526E", fontWeight: "bold" },
+  innerModalOverlay: { flex: 1, justifyContent: "flex-end" },
+  innerModalContent: { borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: "60%", padding: 20 },
+  modalHeader: { fontSize: 18, fontWeight: "bold", marginBottom: 16 },
+  modalItem: { paddingVertical: 16, borderBottomWidth: 1 },
+  modalItemText: { fontSize: 16 },
+  modalCloseBtn: { marginTop: 20, padding: 16, borderRadius: 8, alignItems: "center" },
+  modalCloseText: { fontWeight: "bold" },
 });

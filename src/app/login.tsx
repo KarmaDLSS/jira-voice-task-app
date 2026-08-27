@@ -9,6 +9,7 @@ import * as AuthSession from "expo-auth-session";
 import { auth } from "../services/firebase";
 import { OAuthProvider, signInWithCredential } from "firebase/auth";
 import { FontAwesome5 } from "@expo/vector-icons";
+import { useTheme } from "../hooks/use-theme";
 
 WebBrowser.maybeCompleteAuthSession();
 import {
@@ -23,6 +24,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LoginScreen() {
+  const colors = useTheme();
   const [domain, setDomain] = useState("");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -34,23 +36,6 @@ export default function LoginScreen() {
   // Catch deep link query parameters from our Firebase HTML Proxy
   const params = useLocalSearchParams();
 
-  // LinkedIn Auth Setup
-  const discovery = {
-    authorizationEndpoint: "https://www.linkedin.com/oauth/v2/authorization",
-    tokenEndpoint: "https://www.linkedin.com/oauth/v2/accessToken",
-  };
-
-  const [request, response, promptAsync] = AuthSession.useAuthRequest(
-    {
-      clientId: "86fwiunjn9v4k3", // TODO: Replace with your LinkedIn Client ID
-      scopes: ["openid", "profile", "email"],
-      // TODO: Replace <YOUR_PROJECT_ID> after deploying Firebase Hosting
-      // e.g., "https://my-firebase-project.web.app/auth.html"
-      redirectUri: "https://jiravoicetaskapp.web.app",
-    },
-    discovery
-  );
-
   // Atlassian Auth Setup
   const atlassianDiscovery = {
     authorizationEndpoint: "https://auth.atlassian.com/authorize",
@@ -59,7 +44,7 @@ export default function LoginScreen() {
 
   const [atlassianRequest, atlassianResponse, atlassianPromptAsync] = AuthSession.useAuthRequest(
     {
-      clientId: "zNnssvMzQrFWRHsNqdsjudQiyVj28kxS", // TODO: Replace with Atlassian Client ID
+      clientId: process.env.EXPO_PUBLIC_ATLASSIAN_CLIENT_ID || "",
       scopes: ["read:jira-work", "write:jira-work", "read:jira-user"],
       // TODO: Replace <YOUR_PROJECT_ID> after deploying Firebase Hosting
       redirectUri: "https://jiravoicetaskapp.web.app",
@@ -72,30 +57,6 @@ export default function LoginScreen() {
   );
 
   console.log("EXACT ATLASSIAN REDIRECT URI: ", atlassianRequest?.redirectUri);
-
-  useEffect(() => {
-    const stateParam = Array.isArray(params.state) ? params.state[0] : params.state;
-    const codeParam = Array.isArray(params.code) ? params.code[0] : params.code;
-
-    const isLinkedInReturn = stateParam && request?.state && stateParam === request.state;
-    const code = (response?.type === "success" ? response.params.code : null) || (isLinkedInReturn ? codeParam : null);
-
-    if (code && exchangedCodeRef.current !== code) {
-      exchangedCodeRef.current = code; // Mark this code as processing
-      WebBrowser.dismissBrowser();
-      // In a full implementation, you would exchange this code for an access token
-      // either via a Firebase Cloud Function or directly if using Implicit Flow.
-      Alert.alert("LinkedIn Login", "Successfully authenticated with LinkedIn!");
-      
-      // Let's log you into the app using a dummy session so you can bypass the login screen!
-      signIn({
-        authType: 'basic',
-        domain: 'demo-domain.atlassian.net',
-        email: 'demo@linkedin.com',
-        apiToken: 'DUMMY_TOKEN',
-      });
-    }
-  }, [response, request, params.code, params.state]);
 
   // Use the deep link params or the AuthSession response
   useEffect(() => {
@@ -119,7 +80,7 @@ export default function LoginScreen() {
             },
             body: JSON.stringify({
               grant_type: "authorization_code",
-              client_id: "zNnssvMzQrFWRHsNqdsjudQiyVj28kxS",
+              client_id: process.env.EXPO_PUBLIC_ATLASSIAN_CLIENT_ID,
               client_secret: process.env.EXPO_PUBLIC_ATLASSIAN_CLIENT_SECRET,
               code: code,
               redirect_uri: "https://jiravoicetaskapp.web.app",
@@ -229,33 +190,35 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.headerContainer}>
-        <View style={styles.logoPlaceholder}>
+        <View style={[styles.logoPlaceholder, { backgroundColor: colors.primary }]}>
           <Image
-            source={require("../../assets/images/splashscreen.png")}
+            source={require("../../assets/images/icon.png")}
             style={styles.logo}
             resizeMode="contain"
           />
         </View>
-        <Text style={styles.title}>Connect your Jira Account</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Connect your Jira Account</Text>
       </View>
 
       <View style={styles.formContainer}>
-        <Text style={styles.label}>Jira Domain</Text>
+        <Text style={[styles.label, { color: colors.primary }]}>Jira Domain</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
           placeholder="your-domain.atlassian.net"
+          placeholderTextColor={colors.placeholder}
           value={domain}
           onChangeText={setDomain}
           autoCapitalize="none"
           autoCorrect={false}
         />
 
-        <Text style={styles.label}>Email</Text>
+        <Text style={[styles.label, { color: colors.primary }]}>Email</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
           placeholder="you@example.com"
+          placeholderTextColor={colors.placeholder}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -263,10 +226,11 @@ export default function LoginScreen() {
           autoCorrect={false}
         />
 
-        <Text style={styles.label}>API Token</Text>
+        <Text style={[styles.label, { color: colors.primary }]}>API Token</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.text }]}
           placeholder="*******************"
+          placeholderTextColor={colors.placeholder}
           value={token}
           onChangeText={setToken}
           secureTextEntry={true}
@@ -275,32 +239,23 @@ export default function LoginScreen() {
         />
       </View>
 
-      <TouchableOpacity style={styles.button} onPress={handleConnect}>
+      <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={handleConnect}>
         <Text style={styles.buttonText}>Connect</Text>
       </TouchableOpacity>
 
       <View style={styles.dividerContainer}>
-        <View style={styles.divider} />
-        <Text style={styles.dividerText}>OR</Text>
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Text style={[styles.dividerText, { color: colors.textSecondary }]}>OR</Text>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
       </View>
 
       <TouchableOpacity
-        style={styles.atlassianButton}
+        style={styles.atlassianLink}
         onPress={() => atlassianPromptAsync()}
         disabled={!atlassianRequest}
       >
-        <FontAwesome5 name="atlassian" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-        <Text style={styles.atlassianButtonText}>Login with Atlassian</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.linkedInButton}
-        onPress={() => promptAsync()}
-        disabled={!request}
-      >
-        <FontAwesome5 name="linkedin" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-        <Text style={styles.linkedInButtonText}>Login with LinkedIn</Text>
+        <FontAwesome5 name="atlassian" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+        <Text style={[styles.atlassianLinkText, { color: colors.primary }]}>Login with Atlassian</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -309,7 +264,6 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
     padding: 24,
     justifyContent: "center",
   },
@@ -320,7 +274,6 @@ const styles = StyleSheet.create({
   logoPlaceholder: {
     width: 90,
     height: 90,
-    backgroundColor: "#0052CC",
     borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
@@ -329,28 +282,23 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 22,
     fontWeight: "bold",
-    color: "#172B4D",
   },
   formContainer: {
     marginBottom: 20,
   },
   label: {
     fontSize: 14,
-    color: "#0052CC",
     marginBottom: 6,
     fontWeight: "600",
   },
   input: {
-    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#DFE1E6",
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
     fontSize: 15,
   },
   button: {
-    backgroundColor: "#0052CC",
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: "center",
@@ -368,39 +316,21 @@ const styles = StyleSheet.create({
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: "#DFE1E6",
   },
   dividerText: {
     marginHorizontal: 10,
-    color: "#7A869A",
     fontWeight: "600",
   },
-  linkedInButton: {
-    backgroundColor: "#0A66C2",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  linkedInButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  atlassianButton: {
-    backgroundColor: "#0052CC",
-    borderRadius: 8,
-    paddingVertical: 14,
+  atlassianLink: {
+    paddingVertical: 12,
     marginBottom: 12,
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "center",
   },
-  atlassianButtonText: {
-    color: "#FFFFFF",
+  atlassianLinkText: {
     fontSize: 16,
-    fontWeight: "bold",
+    fontWeight: "600",
   },
   logo: {
     width: 100,
